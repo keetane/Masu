@@ -263,6 +263,55 @@ test("220 divided by 6 follows 22-18, bring down 0, 40-36, remainder 4", () => {
   );
   assert.equal(w.cells.find((c) => c.label === "余り").span, 2);
 });
+test("division reserves unused product, difference and remainder places without answers", () => {
+  const w = worksheet({ op: 3, nums: ["1073", "38"] });
+  assert.equal(w.result, "28");
+  assert.equal(w.remainder, 9);
+  assert.equal(w.steps.length, 14);
+  for (const row of [6, 10, 13, 17]) {
+    const right = row <= 10 ? 2 : 3;
+    const digits = w.cells.filter(
+      (c) => c.row === row && !c.point && c.text !== "−",
+    );
+    // The first difference row also contains the next dividend digit.
+    for (let col = right - 2; col <= right; col++)
+      assert.equal(digits.filter((c) => c.col === col).length, 1);
+  }
+  assert.ok(w.cells.find((c) => c.row === 6 && c.col === 0).placeholder);
+  assert.ok(w.cells.find((c) => c.row === 10 && c.col === 0).placeholder);
+  assert.equal(w.cells.find((c) => c.row === 6 && c.text === "−").col, -1);
+  assert.equal(w.steps.at(-1).cell.col, 1);
+  const dummy = w.cells.filter((c) => c.placeholder);
+  assert.ok(dummy.length > 0);
+  for (const c of dummy) {
+    assert.equal(c.text, "");
+    assert.equal(c.step, undefined);
+    assert.ok(!w.steps.some((s) => s.cell === c || s.related.includes(c)));
+  }
+  for (const nums of [
+    ["32", "38"],
+    ["1073", "38"],
+    ["304", "38"],
+    ["1005", "5"],
+    ["739.0", "5.0"],
+  ]) {
+    const sheet = worksheet({ op: 3, nums });
+    const divisorWidth = nums[1].replace(".", "").replace(/^0+/, "").length;
+    const products = sheet.lines.filter((l) => l.row !== sheet.bracket.row);
+    for (const line of products) {
+      assert.ok(line.right - line.left + 1 >= divisorWidth + 1);
+      for (const row of [line.row - 1, line.row + 3])
+        for (let col = line.left; col <= line.right; col++)
+          assert.equal(
+            sheet.cells.filter(
+              (c) =>
+                c.row === row && c.col === col && !c.point && !c.annotation,
+            ).length,
+            1,
+          );
+    }
+  }
+});
 test("division visual notes anchor to their operands without adding main rows", () => {
   for (const nums of [
     ["220", "6"],

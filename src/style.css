@@ -624,7 +624,8 @@ button.division-target:disabled {
   color: #557469;
   border-radius: 4px;
 }
-.division-target.answer-cell {
+.division-target.answer-cell,
+.division-target.padding-cell {
   border-color: #c4cebb;
 }
 .division-target.related {

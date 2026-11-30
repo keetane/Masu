@@ -57,6 +57,7 @@ export function WrittenBoard({
       layer,
       cell.span ? "caption" : "",
       step !== undefined ? "answer-cell" : "",
+      cell.placeholder ? "padding-cell" : "",
       active ? "active" : "",
       related ? "related" : "",
       bad ? "wrong" : "",
@@ -97,7 +98,8 @@ export function WrittenBoard({
           data-cell={key}
           className={classes}
           style={style}
-          aria-label={t(cell.label)}
+          aria-label={cell.placeholder ? undefined : t(cell.label)}
+          aria-hidden={cell.placeholder || undefined}
         >
           {value === "余り" ? t("余り") : value}
         </span>

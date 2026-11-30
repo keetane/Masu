@@ -15,6 +15,7 @@ export type Cell = {
   annotation?: { row: number; col: number; kind: "loan" | "reduced" | "carry" };
   span?: number;
   revealAt?: number;
+  placeholder?: boolean;
 };
 export type Step = {
   cell: Cell;
@@ -57,7 +58,8 @@ export function worksheet(
     throw Error("出題できない式です");
   const cells: Cell[] = [],
     steps: Step[] = [],
-    lines: { row: number; left: number; right: number }[] = [];
+    lines: { row: number; left: number; right: number }[] = [],
+    reserved: { row: number; left: number; right: number }[] = [];
   let bracket: Cell | undefined;
   let normalization:
     | { dividend: string; divisor: string; shift: number }
@@ -480,10 +482,19 @@ export function worksheet(
         quotient,
         true,
       );
-      cell(base + 3, i - String(working).length, "−", "途中の引き算");
+      // Reserve the largest possible single-digit product, independently of
+      // the correct quotient digit. Short products/differences leave blank
+      // places without introducing answers or changing saved step indices.
+      const left =
+        i - Math.max(String(divisor).length + 1, String(working).length) + 1;
+      reserved.push(
+        { row: base + 3, left, right: i },
+        { row: base + 7, left, right: i },
+      );
+      cell(base + 3, left - 1, "−", "途中の引き算");
       lines.push({
         row: base + 4,
-        left: i - String(working).length + 1,
+        left,
         right: i,
       });
       difference(
@@ -507,11 +518,13 @@ export function worksheet(
     remainder = r;
     if (r) {
       const row = topRow + cycle * 7 + 2;
+      const width = String(divisor).length;
+      reserved.push({ row, left: 0, right: width - 1 });
       cell(row, -2, "余り", "余り").span = 2;
       Array.from(String(r), (d, i) =>
         write(
           row,
-          i,
+          width - String(r).length + i,
           d,
           "最後の余り",
           "最後の差を書こう",
@@ -520,6 +533,12 @@ export function worksheet(
       );
     }
   }
+  // Append only after all calculation references have been collected: display
+  // padding must never participate in the next subtraction or bring-down.
+  for (const { row, left, right } of reserved)
+    for (let col = left; col <= right; col++)
+      if (!cells.some((c) => c.row === row && c.col === col && !c.point))
+        cell(row, col, "", "").placeholder = true;
   return {
     cells,
     steps,
